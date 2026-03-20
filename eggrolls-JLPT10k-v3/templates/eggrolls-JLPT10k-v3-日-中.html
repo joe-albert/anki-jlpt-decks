@@ -60,7 +60,7 @@
   function CONFIG() {
     // --- 以下为设置里的预设项，根据个人需求调整 --- //
     const settings = {
-      lang: 'zh-Hans',      // 显示语言: 'zh-Hans' 简体中文 | 'zh-Hant' 繁体中文
+      lang: 'zh-Hans',      // 显示语言: 'zh-Hans' 简体中文 | 'zh-Hant' 繁体中文  | 'Eng' English
       dict: {
         ios: 'moji',        // 在 iOS 使用 MOji 辞書
         android: 'moji',    // 在 Android 使用 MOji 辞書
@@ -430,15 +430,25 @@
       updateText('.VocabDef', '{{VocabDefTC}}')
       const defs = ['{{SentDefTC1}}', '{{SentDefTC2}}', '{{SentDefTC3}}', '{{SentDefTC4}}']
       defs.forEach((def, index) => updateText(`li:nth-child(${index + 1}) .SentDef`, def))
+    } else if (lang === 'Eng') {
+      document.documentElement.lang = lang
+      updateText('.VocabDef', '{{VocabDefTC}}')
+      const defs = ['{{SentDefEng1}}', '{{SentDefEng2}}', '{{SentDefEng3}}', '{{SentDefEng4}}']
+      defs.forEach((def, index) => updateText(`li:nth-child(${index + 1}) .SentDef`, def))
     }
   }
 
   function removeSpaces() {
-    document.querySelectorAll('.VocabPlus, .VocabPoS, .SentKanji, .SentFurigana, .SentDef').forEach(el => {
+    let classesToRemoveSpaces = '.VocabPlus, .SentKanji, .SentFurigana'
+    const lang = CONFIG().settings.lang
+    if (lang !== 'Eng') {
+      classesToRemoveSpaces = `${classesToRemoveSpaces}, .SentDef, .VocabPoS`
+    }
+    document.querySelectorAll(classesToRemoveSpaces).forEach(el => {
       el.innerHTML = el.innerHTML
-        .replace(/\s*\n\s*/g, '')
-        .replace(/>\s+</g, '><')
-        .replace(/(<[^>]+>)|\s+/g, (m, tag) => tag || '')
+              .replace(/\s*\n\s*/g, '')
+              .replace(/>\s+</g, '><')
+              .replace(/(<[^>]+>)|\s+/g, (m, tag) => tag || '')
     })
   }
 
@@ -449,19 +459,78 @@
   }
 
   function getType(index) {
-    return ['{{SentType1}}', '{{SentType2}}', '{{SentType3}}', '{{SentType4}}'][index] || '例'
+    let result = ['{{SentType1}}', '{{SentType2}}', '{{SentType3}}', '{{SentType4}}'][index] || '例'
+    const lang = CONFIG().settings.lang
+
+    if (lang === 'Eng') {
+      const engTranslation = new Map([
+              ['例', 'e.g.'],
+              ['対', 'Antonym'],
+              ['関', 'Synonym']
+      ])
+      result = engTranslation.get(result) || result
+    }
+
+    return result
+  }
+
+  function translatePartOfSpeech(partOfSpeech) {
+    let result = partOfSpeech
+    const lang = CONFIG().settings.lang
+    if (lang === 'Eng') {
+      result = result.replace('自他動3', '~する Verb')
+              .replace('自動3', '~する Verb')
+              .replace('自他動1', 'Group 1')
+              .replace('自他動2', 'Group 2')
+              .replace('他動1', 'Group 1 Transitive')
+              .replace('他動2', 'Group 2 Transitive')
+              .replace('他動3', 'Group 3 Transitive')
+              .replace('自動1', 'Group 1 Intransitive')
+              .replace('自動2', 'Group 2 Intransitive')
+              .replace('連体', 'Adnominal adjective')
+              .replace('終助', 'Sentence-ending Particle')
+              .replace('連語', 'Set Phrase')
+              .replace('成句', 'Idiom')
+              .replace('接頭', 'Prefix')
+              .replace('接尾', 'Suffix')
+              .replace('イ形', 'い Adjective')
+              .replace('ナ形', 'な Adjective')
+              .replace('補形', 'Auxiliary Adjective')
+              .replace('補動', 'Auxiliary Verb')
+              .replace('副助', 'Adverbial particle')
+              .replace('接助', 'Conjunctive particle')
+              .replace('代', 'Pronoun')
+              .replace('造', 'Bound Morpheme')
+              .replace('感', 'Interjection')
+              .replace('副', 'Adverb')
+              .replace('名', 'Noun')
+              .replace('接', 'Conjunction')
+              .split('・')
+              .sort()
+              .join(', ')
+    }
+    return result
   }
 
   function setType() {
-    ['.SentKanji', '.SentFurigana', '.SentDef', '.VocabPlus', '.VocabPoS'].forEach(selector => {
+    let translation = '訳'
+    let alternate = '補'
+    let partOfSpeech = '{{VocabPoS}}' ? '{{VocabPoS}}' : '名'
+    partOfSpeech = translatePartOfSpeech(partOfSpeech)
+    const lang = CONFIG().settings.lang
+    if (lang === 'Eng') {
+      translation = 'Translation'
+      alternate = 'Alt.'
+    }
+      ['.SentKanji', '.SentFurigana', '.SentDef', '.VocabPlus', '.VocabPoS'].forEach(selector => {
       document.querySelectorAll(selector).forEach((el, i) => {
         if (!el.textContent.trim() || el.querySelector('em')) return
         const typeMap = {
-          'SentDef': '［訳］',
-          'VocabPlus': '［補］',
+          'SentDef': `［${translation}］`,
+          'VocabPlus': `［${alternate}］`,
           'SentKanji': `［${getType(i)}］`,
           'SentFurigana': `［${getType(i)}］`,
-          'VocabPoS': '{{VocabPoS}}' ? '［{{VocabPoS}}］' : '［名］',
+          'VocabPoS': `［${partOfSpeech}］`,
         }
         const type = typeMap[Object.keys(typeMap).find(key => el.className.includes(key))]
         el.insertAdjacentHTML('afterbegin', `<em lang='ja'>${type}</em>`)
